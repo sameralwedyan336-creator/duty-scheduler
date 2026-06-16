@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duty Scheduler</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📅 Duty Scheduler</h1>
+            <p>Fair & Intelligent Shift Management System</p>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="employees">Employees</button>
+            <button class="tab-btn" data-tab="leaves">Annual Leave</button>
+            <button class="tab-btn" data-tab="settings">Settings</button>
+            <button class="tab-btn" data-tab="schedule">Schedule</button>
+            <button class="tab-btn" data-tab="stats">Statistics</button>
+        </nav>
+
+        <!-- EMPLOYEES TAB -->
+        <section id="employees" class="tab-content active">
+            <div class="section-header">
+                <h2>👥 Employee Management</h2>
+                <button class="btn btn-primary" id="addEmployeeBtn">+ Add Employee</button>
+            </div>
+
+            <div id="employeeForm" class="form-container" style="display: none;">
+                <h3>Employee Form</h3>
+                <form id="employeeFormElement">
+                    <div class="form-group">
+                        <label for="empName">Name:</label>
+                        <input type="text" id="empName" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="empGender">Gender:</label>
+                        <select id="empGender" required>
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="empOffCount">Annual OFF Count:</label>
+                        <input type="number" id="empOffCount" min="0" value="8">
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="empActive" checked>
+                            Active
+                        </label>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-success">Save</button>
+                        <button type="button" class="btn btn-secondary" id="cancelEmployeeBtn">Cancel</button>
+                    </div>
+                </form>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Gender</th>
+                        <th>OFF Count</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="employeeList">
+                    <!-- Populated by JavaScript -->
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ANNUAL LEAVE TAB -->
+        <section id="leaves" class="tab-content">
+            <div class="section-header">
+                <h2>📋 Annual Leave Management</h2>
+                <button class="btn btn-primary" id="addLeaveBtn">+ Add Leave</button>
+            </div>
+
+            <div id="leaveForm" class="form-container" style="display: none;">
+                <h3>Add Annual Leave</h3>
+                <form id="leaveFormElement">
+                    <div class="form-group">
+                        <label for="leaveEmployee">Employee:</label>
+                        <select id="leaveEmployee" required>
+                            <option value="">Select Employee</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="leaveStart">Start Date:</label>
+                        <input type="date" id="leaveStart" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="leaveEnd">End Date:</label>
+                        <input type="date" id="leaveEnd" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-success">Save</button>
+                        <button type="button" class="btn btn-secondary" id="cancelLeaveBtn">Cancel</button>
+                    </div>
+                </form>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Days</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="leaveList">
+                    <!-- Populated by JavaScript -->
+                </tbody>
+            </table>
+        </section>
+
+        <!-- SETTINGS TAB -->
+        <section id="settings" class="tab-content">
+            <div class="section-header">
+                <h2>⚙️ Schedule Settings</h2>
+            </div>
+
+            <div class="settings-form">
+                <div class="form-group">
+                    <label for="settingsMonth">Month:</label>
+                    <select id="settingsMonth">
+                        <option value="0">January</option>
+                        <option value="1">February</option>
+                        <option value="2">March</option>
+                        <option value="3">April</option>
+                        <option value="4">May</option>
+                        <option value="5">June</option>
+                        <option value="6">July</option>
+                        <option value="7">August</option>
+                        <option value="8">September</option>
+                        <option value="9">October</option>
+                        <option value="10">November</option>
+                        <option value="11">December</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="settingsYear">Year:</label>
+                    <input type="number" id="settingsYear" min="2020" max="2100">
+                </div>
+
+                <div class="form-group">
+                    <label for="nightShiftSize">Night Shift Size:</label>
+                    <select id="nightShiftSize">
+                        <option value="4">4 (2 Male, 2 Female)</option>
+                        <option value="5">5 (3 Male, 2 Female)</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-primary" id="generateScheduleBtn">Generate Schedule</button>
+            </div>
+        </section>
+
+        <!-- SCHEDULE TAB -->
+        <section id="schedule" class="tab-content">
+            <div class="section-header">
+                <h2>📆 Monthly Schedule</h2>
+                <div id="scheduleInfo"></div>
+            </div>
+
+            <div id="scheduleContainer" class="schedule-container">
+                <!-- Populated by JavaScript -->
+            </div>
+
+            <div class="schedule-actions">
+                <button class="btn btn-success" id="exportScheduleBtn">📥 Export Schedule</button>
+                <button class="btn btn-secondary" id="clearScheduleBtn">🗑️ Clear Schedule</button>
+            </div>
+        </section>
+
+        <!-- STATISTICS TAB -->
+        <section id="stats" class="tab-content">
+            <div class="section-header">
+                <h2>📊 Schedule Statistics</h2>
+            </div>
+
+            <div id="statsContainer" class="stats-container">
+                <!-- Populated by JavaScript -->
+            </div>
+        </section>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
