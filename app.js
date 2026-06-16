@@ -65,6 +65,7 @@ function setupEventListeners() {
 
     // Settings
     document.getElementById('generateScheduleBtn').addEventListener('click', generateSchedule);
+    document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
     document.getElementById('exportScheduleBtn').addEventListener('click', exportSchedule);
     document.getElementById('clearScheduleBtn').addEventListener('click', clearSchedule);
 }
@@ -380,7 +381,25 @@ function assignOffDays(schedule, employees, daysInMonth) {
     employees.forEach(emp => {
         let offCount = emp.offCount;
         let assigned = 0;
-
+        
+        // Calculate gap between OFF days
+        const gap = Math.floor(daysInMonth / (offCount + 1));
+        let offDay = gap;
+        
+        // Distribute OFF days evenly throughout the month
+        for (let i = 0; i < offCount; i++) {
+            while (offDay <= daysInMonth && schedule[emp.id][offDay] !== null) {
+                offDay++;
+            }
+            
+            if (offDay <= daysInMonth) {
+                schedule[emp.id][offDay] = 'OFF';
+                offDay += gap;
+                assigned++;
+            }
+        }
+        
+        // If we couldn't assign all OFF days due to conflicts, assign remaining
         for (let day = 1; day <= daysInMonth && assigned < offCount; day++) {
             if (schedule[emp.id][day] === null) {
                 schedule[emp.id][day] = 'OFF';
@@ -543,6 +562,145 @@ function renderSchedule() {
     container.innerHTML = html;
 }
 
+function exportToExcel() {
+    if (Object.keys(state.schedule).length === 0) {
+        alert('No schedule to export');
+        return;
+    }
+
+    const activeEmployees = state.employees.filter(e => e.active);
+    const daysInMonth = new Date(state.settings.year, state.settings.month + 1, 0).getDate();
+    const month = state.settings.month + 1;
+    const year = state.settings.year;
+
+    // Create workbook
+    const wb = XLSX.utils.book_new();
+    
+    // ========== SCHEDULE SHEET ==========
+    const scheduleData = [];
+    
+    // Header row
+    const headerRow = ['Employee'];
+    for (let day = 1; day <= daysInMonth; day++) {
+        headerRow.push(`Day ${day}`);
+    }
+    scheduleData.push(headerRow);
+
+    // Data rows
+    activeEmployees.forEach(emp => {
+        const row = [emp.name];
+        for (let day = 1; day <= daysInMonth; day++) {
+            const shift = state.schedule[emp.id]?.[day] || '';
+            row.push(shift);
+        }
+        scheduleData.push(row);
+    });
+
+    const scheduleWs = XLSX.utils.aoa_to_sheet(scheduleData);
+    XLSX.utils.book_append_sheet(wb, scheduleWs, "Schedule");
+
+    // ========== STATISTICS SHEET ==========
+    const statsData = [];
+    
+    // Title
+    statsData.push(['SHIFT STATISTICS', `${new Date(year, month - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`]);
+    statsData.push([]);
+
+    // Daily shift breakdown
+    statsData.push(['Daily Shift Breakdown']);
+    statsData.push(['Day', 'M (Morning)', 'E (Evening)', 'N (Night)', 'OFF', 'AL', 'Total']);
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dayStats = { M: 0, E: 0, N: 0, OFF: 0, AL: 0 };
+        activeEmployees.forEach(emp => {
+            const shift = state.schedule[emp.id]?.[day];
+            if (shift && dayStats.hasOwnProperty(shift)) {
+                dayStats[shift]++;
+            }
+        });
+        const total = dayStats.M + dayStats.E + dayStats.N + dayStats.OFF + dayStats.AL;
+        const dayName = new Date(year, month - 1, day).toLocaleDateString('en-US', { weekday: 'short' });
+        statsData.push([
+            `Day ${day} (${dayName})`,
+            dayStats.M,
+            dayStats.E,
+            dayStats.N,
+            dayStats.OFF,
+            dayStats.AL,
+            total
+        ]);
+    }
+
+    statsData.push([]);
+
+    // Shift totals with gender breakdown
+    statsData.push(['SHIFT TOTALS WITH GENDER BREAKDOWN']);
+    statsData.push(['Shift Type', 'Total', 'Male', 'Female', '']);
+
+    const shiftTotals = {
+        M: { total: 0, male: 0, female: 0 },
+        E: { total: 0, male: 0, female: 0 },
+        N: { total: 0, male: 0, female: 0 },
+        OFF: { total: 0, male: 0, female: 0 },
+        AL: { total: 0, male: 0, female: 0 }
+    };
+
+    activeEmployees.forEach(emp => {
+        for (const day in state.schedule[emp.id]) {
+            const shift = state.schedule[emp.id][day];
+            if (shift && shiftTotals.hasOwnProperty(shift)) {
+                shiftTotals[shift].total++;
+                if (emp.gender === 'Male') {
+                    shiftTotals[shift].male++;
+                } else {
+                    shiftTotals[shift].female++;
+                }
+            }
+        }
+    });
+
+    statsData.push(['Morning (M)', shiftTotals.M.total, shiftTotals.M.male, shiftTotals.M.female, '']);
+    statsData.push(['Evening (E)', shiftTotals.E.total, shiftTotals.E.male, shiftTotals.E.female, '']);
+    statsData.push(['Night (N)', shiftTotals.N.total, shiftTotals.N.male, shiftTotals.N.female, '']);
+    statsData.push(['OFF Days', shiftTotals.OFF.total, shiftTotals.OFF.male, shiftTotals.OFF.female, '']);
+    statsData.push(['Annual Leave (AL)', shiftTotals.AL.total, shiftTotals.AL.male, shiftTotals.AL.female, '']);
+
+    statsData.push([]);
+    statsData.push([]);
+
+    // Employee breakdown
+    statsData.push(['EMPLOYEE SHIFT BREAKDOWN']);
+    statsData.push(['Employee', 'Gender', 'M', 'E', 'N', 'OFF', 'AL', 'Total']);
+
+    activeEmployees.forEach(emp => {
+        const empStats = { M: 0, E: 0, N: 0, OFF: 0, AL: 0 };
+        for (const day in state.schedule[emp.id]) {
+            const shift = state.schedule[emp.id][day];
+            if (shift && empStats.hasOwnProperty(shift)) {
+                empStats[shift]++;
+            }
+        }
+        const total = empStats.M + empStats.E + empStats.N + empStats.OFF + empStats.AL;
+        statsData.push([
+            emp.name,
+            emp.gender,
+            empStats.M,
+            empStats.E,
+            empStats.N,
+            empStats.OFF,
+            empStats.AL,
+            total
+        ]);
+    });
+
+    const statsWs = XLSX.utils.aoa_to_sheet(statsData);
+    XLSX.utils.book_append_sheet(wb, statsWs, "Statistics");
+
+    // Write file
+    XLSX.writeFile(wb, `duty_schedule_${month}_${year}.xlsx`);
+    showAlert('📥 Schedule exported as Excel file successfully!', 'success');
+}
+
 function exportSchedule() {
     if (Object.keys(state.schedule).length === 0) {
         alert('No schedule to export');
@@ -577,7 +735,7 @@ function exportSchedule() {
     a.click();
     window.URL.revokeObjectURL(url);
 
-    showAlert('Schedule exported as CSV', 'success');
+    showAlert('📥 Schedule exported as CSV', 'success');
 }
 
 function clearSchedule() {
@@ -642,6 +800,49 @@ function renderStatistics() {
         </div>
     `;
 
+    // Shift breakdown with gender
+    html += '<h3 style="margin-top: 30px; margin-bottom: 20px;">📊 Shift Breakdown by Gender</h3>';
+    html += '<div class="shift-breakdown-cards">';
+
+    const shiftStats = calculateShiftByGender();
+
+    html += `
+        <div class="shift-breakdown-card">
+            <div class="shift-type">🌅 Morning Shifts (M)</div>
+            <div class="gender-stats">
+                <div><span class="gender-label">Total:</span> <strong>${shiftStats.M.total}</strong></div>
+                <div><span class="gender-label">👨 Male:</span> <strong>${shiftStats.M.male}</strong></div>
+                <div><span class="gender-label">👩 Female:</span> <strong>${shiftStats.M.female}</strong></div>
+            </div>
+        </div>
+        <div class="shift-breakdown-card">
+            <div class="shift-type">🌆 Evening Shifts (E)</div>
+            <div class="gender-stats">
+                <div><span class="gender-label">Total:</span> <strong>${shiftStats.E.total}</strong></div>
+                <div><span class="gender-label">👨 Male:</span> <strong>${shiftStats.E.male}</strong></div>
+                <div><span class="gender-label">👩 Female:</span> <strong>${shiftStats.E.female}</strong></div>
+            </div>
+        </div>
+        <div class="shift-breakdown-card">
+            <div class="shift-type">🌙 Night Shifts (N)</div>
+            <div class="gender-stats">
+                <div><span class="gender-label">Total:</span> <strong>${shiftStats.N.total}</strong></div>
+                <div><span class="gender-label">👨 Male:</span> <strong>${shiftStats.N.male}</strong></div>
+                <div><span class="gender-label">👩 Female:</span> <strong>${shiftStats.N.female}</strong></div>
+            </div>
+        </div>
+        <div class="shift-breakdown-card">
+            <div class="shift-type">✅ OFF Days</div>
+            <div class="gender-stats">
+                <div><span class="gender-label">Total:</span> <strong>${shiftStats.OFF.total}</strong></div>
+                <div><span class="gender-label">👨 Male:</span> <strong>${shiftStats.OFF.male}</strong></div>
+                <div><span class="gender-label">👩 Female:</span> <strong>${shiftStats.OFF.female}</strong></div>
+            </div>
+        </div>
+    `;
+
+    html += '</div>';
+
     // Employee statistics
     html += '<h3 style="margin-top: 30px; margin-bottom: 20px;">Employee Breakdown</h3>';
     html += '<div class="stats-container">';
@@ -695,6 +896,33 @@ function renderStatistics() {
     container.innerHTML = html;
 }
 
+function calculateShiftByGender() {
+    const activeEmployees = state.employees.filter(e => e.active);
+    
+    const result = {
+        M: { total: 0, male: 0, female: 0 },
+        E: { total: 0, male: 0, female: 0 },
+        N: { total: 0, male: 0, female: 0 },
+        OFF: { total: 0, male: 0, female: 0 }
+    };
+
+    activeEmployees.forEach(emp => {
+        for (const day in state.schedule[emp.id]) {
+            const shift = state.schedule[emp.id][day];
+            if (result.hasOwnProperty(shift)) {
+                result[shift].total++;
+                if (emp.gender === 'Male') {
+                    result[shift].male++;
+                } else {
+                    result[shift].female++;
+                }
+            }
+        }
+    });
+
+    return result;
+}
+
 // ==================== UTILITY FUNCTIONS ====================
 function formatDate(dateString) {
     const date = new Date(dateString);
@@ -733,6 +961,50 @@ style.textContent = `
     .badge-danger {
         background: #f8d7da;
         color: #721c24;
+    }
+    
+    .shift-breakdown-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 20px;
+        margin: 20px 0;
+    }
+    
+    .shift-breakdown-card {
+        background: white;
+        border: 2px solid #667eea;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .shift-type {
+        font-size: 1.2em;
+        font-weight: 700;
+        color: #667eea;
+        margin-bottom: 15px;
+        border-bottom: 2px solid #667eea;
+        padding-bottom: 10px;
+    }
+    
+    .gender-stats {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    
+    .gender-stats div {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px;
+        background: #f8f9fa;
+        border-radius: 5px;
+    }
+    
+    .gender-label {
+        font-weight: 600;
+        color: #2c3e50;
     }
 `;
 document.head.appendChild(style);
